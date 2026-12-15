@@ -8,13 +8,13 @@ import os
 #constants(SI units)
 G = 6.67e-11 #grav constant
 m_p = 1.672e-27 #hydrogen mass
+m_a = 1.66054e-27 #molecular mass unit
 M_o = 1.989e30 #mass of sun
 R_0 = 6.957e8 #measured radius of sun
 Q = 13.35 * 1.60218e-13 #energy released in a single p-p reaction
 L_s = 3.828e26 #surface luminosity
 a, c = 7.5657e-16, 2.998e8  #radiation constant, speed of light
 k_B_keV = 8.617333e-8 #keV per K
-m_u = 1.66054e-27 #molecular mass         
 k_B = 1.380649e-23 #boltzman constant
 
 #limits for solver
@@ -50,21 +50,26 @@ def runge_kutta(f, x_0, y_0, h):
 
     return x_1, y_1
 
-X, Y, Z = 0.71, 0.271, 0.01386 #composition of star (H, He, metals)
-mu_w = 1 / (2*X + 0.75*Y + 0.5*Z)
-GBF_T = 0.05
+compos = [0.71, 0.271, 0.01386] #composition of star (H, He, metals)
+X, Y, Z = compos
 
-#kappa
-def opacity(p, T, gbf_t=GBF_T, gff=1.0):
-    kes = 0.02 * (1 + X) #electron scattering
-    kff = 3.68e18 * gff * (1 - Z) * (1 + X) * p * T**-3.5 #free free
-    kbf = 4.34e21 * gbf_t * Z * (1 + X) * p * T**-3.5 #bound free
-    return kes + kff + kbf
+#standard astronomical formula for a fully ionized gas's mean molecular weight
+mu = 1 / (2*X + 3*Y/4 + Z/2)
 
-def density(P, T):
-    return mu_w * m_u * max(P - a*T**4/3, 0.0) / (k_B * T)
-    
-#[1] Priest, E R. "Solar magnetohydrodynamics." , Jan. 1982. 
+g_bf = 1.0   # bound-free Gaunt factor
+g_ff = 1.0   # free-free Gaunt factor
+t    = 14.0   # guillotine factor, typically 1 to 100 unstable below 10.
+
+#https://en.wikipedia.org/wiki/Kramers%27_opacity_law
+def opacity(p, T):
+    k_es = 0.02 * (1 + X)
+    k_ff = 3.68e18 * g_ff * (1 - Z) * (1 + X) * p * T**-3.5
+    k_bf = 4.34e21 * (g_bf / t) * Z * (1 + X) * p * T**-3.5
+    return k_es + k_ff + k_bf
+
+def density(P, T): #ideal
+    return (mu * m_a * P) / (k_B * T)
+
 def f(r, y):
     M, P, T, L = y
     p = density(P, T)
